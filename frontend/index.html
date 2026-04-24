@@ -1,0 +1,1578 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Нарды</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #1a1008;
+    --board-dark: #3b1f0a;
+    --board-light: #f5deb3;
+    --board-frame: #5c2e00;
+    --board-frame2: #8b4513;
+    --point-dark: #7b3f00;
+    --point-light: #d4a96a;
+    --bar: #3b1f0a;
+    --p1-color: #e8e0d0;
+    --p1-border: #b0a090;
+    --p2-color: #1a0a00;
+    --p2-border: #5a3010;
+    --accent: #c8a84b;
+    --accent2: #e8c870;
+    --valid: rgba(80,220,80,0.55);
+    --selected: rgba(255,220,50,0.7);
+    --text: #f0e0c0;
+    --shadow: rgba(0,0,0,0.6);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    background: var(--bg);
+    font-family: 'Segoe UI', Arial, sans-serif;
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    overflow-x: hidden;
+  }
+
+  /* ── LOBBY SCREEN ── */
+  #lobby {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 24px 20px;
+    gap: 16px;
+    width: 100%;
+    max-width: 400px;
+  }
+  #lobby h1 {
+    font-size: 36px;
+    font-weight: 900;
+    color: var(--accent2);
+    letter-spacing: 1px;
+  }
+  #lobby p.subtitle {
+    font-size: 14px;
+    color: var(--accent);
+    text-align: center;
+    line-height: 1.6;
+  }
+  .lobby-card {
+    background: linear-gradient(160deg, #3b1f0a, #2a1200);
+    border: 2px solid var(--board-frame2);
+    border-radius: 16px;
+    padding: 20px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .lobby-card h3 {
+    font-size: 15px;
+    color: var(--accent2);
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+  .lobby-input {
+    background: #150900;
+    border: 1.5px solid var(--board-frame2);
+    border-radius: 10px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-size: 15px;
+    width: 100%;
+    outline: none;
+    letter-spacing: 2px;
+  }
+  .lobby-input:focus { border-color: var(--accent); }
+  .btn-gold {
+    background: linear-gradient(135deg, #c8a84b, #8b6914);
+    color: #1a0800;
+    border: none;
+    border-radius: 12px;
+    padding: 12px 24px;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    width: 100%;
+    transition: transform 0.1s, box-shadow 0.1s;
+    box-shadow: 0 4px 16px rgba(200,168,75,0.25);
+  }
+  .btn-gold:active { transform: scale(0.97); }
+  .btn-gold:disabled { opacity: 0.4; cursor: default; }
+  .btn-outline {
+    background: transparent;
+    color: var(--accent);
+    border: 1.5px solid var(--board-frame2);
+    border-radius: 12px;
+    padding: 11px 24px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    width: 100%;
+    transition: background 0.15s;
+  }
+  .btn-outline:hover { background: rgba(200,168,75,0.08); }
+  .stars-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(200,168,75,0.15);
+    border: 1px solid var(--accent);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 13px;
+    color: var(--accent2);
+    font-weight: 700;
+  }
+  .lobby-msg {
+    font-size: 13px;
+    color: var(--accent);
+    text-align: center;
+    min-height: 18px;
+  }
+  .lobby-msg.error { color: #ff7070; }
+  .lobby-msg.success { color: #70ff90; }
+
+  /* Waiting room */
+  #waiting-screen {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 24px;
+    gap: 20px;
+    text-align: center;
+  }
+  .room-code-big {
+    font-size: 48px;
+    font-weight: 900;
+    letter-spacing: 8px;
+    color: var(--accent2);
+    background: linear-gradient(160deg,#3b1f0a,#2a1200);
+    border: 3px solid var(--board-frame2);
+    border-radius: 16px;
+    padding: 16px 24px;
+  }
+  .spinner {
+    width: 40px; height: 40px;
+    border: 4px solid rgba(200,168,75,0.2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── TOP BAR ── */
+  #topbar {
+    width: 100%;
+    max-width: 700px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px 4px;
+    background: linear-gradient(180deg,#2a1200 0%,#1a0800 100%);
+    border-bottom: 2px solid var(--board-frame2);
+  }
+  .player-info {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 100px;
+  }
+  .player-name {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: var(--accent2);
+  }
+  .player-score {
+    font-size: 22px;
+    font-weight: 900;
+    color: var(--text);
+  }
+  .player-chip-preview {
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    border: 2px solid;
+    display: inline-block;
+    vertical-align: middle;
+    margin-right: 4px;
+  }
+  .chip-p1 { background: var(--p1-color); border-color: var(--p1-border); }
+  .chip-p2 { background: var(--p2-color); border-color: var(--p2-border); }
+
+  #turn-indicator {
+    font-size: 12px;
+    color: var(--accent);
+    text-align: center;
+    padding: 0 4px;
+  }
+  #turn-indicator .arrow { font-size: 18px; display: block; }
+  .active-player { color: var(--accent2) !important; text-shadow: 0 0 8px #c8a84b88; }
+
+  /* ── DICE AREA ── */
+  #dice-area {
+    width: 100%;
+    max-width: 700px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 6px 12px;
+    background: #150900;
+    border-bottom: 1px solid #3a1a00;
+    min-height: 58px;
+  }
+  #roll-btn {
+    background: linear-gradient(135deg, #c8a84b, #8b6914);
+    color: #1a0800;
+    border: none;
+    border-radius: 10px;
+    padding: 8px 22px;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.5);
+    transition: transform 0.1s, box-shadow 0.1s;
+    white-space: nowrap;
+  }
+  #roll-btn:active { transform: scale(0.95); box-shadow: 0 1px 4px rgba(0,0,0,0.5); }
+  #roll-btn:disabled { opacity: 0.4; cursor: default; }
+  .dice-wrap { display: flex; gap: 6px; align-items: center; }
+  .die {
+    width: 38px; height: 38px;
+    background: #fff;
+    border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.5);
+    position: relative;
+    transition: transform 0.15s;
+    border: 2px solid #ddd;
+    user-select: none;
+  }
+  .die.used { opacity: 0.32; filter: grayscale(0.6); }
+  .die.rolling { animation: dieRoll 0.45s ease-out; }
+  @keyframes dieRoll {
+    0%   { transform: rotate(0deg) scale(1.2); }
+    25%  { transform: rotate(-20deg) scale(0.9); }
+    50%  { transform: rotate(15deg) scale(1.15); }
+    75%  { transform: rotate(-8deg) scale(0.95); }
+    100% { transform: rotate(0deg) scale(1); }
+  }
+  #dice-msg { font-size: 12px; color: var(--accent); text-align: center; }
+
+  /* ── BOARD WRAPPER ── */
+  #board-wrap {
+    width: 100%;
+    max-width: 700px;
+    padding: 6px 6px 0;
+    display: flex;
+    justify-content: center;
+  }
+  #board {
+    width: 100%;
+    aspect-ratio: 13/9;
+    background: var(--board-dark);
+    border-radius: 10px;
+    border: 4px solid var(--board-frame2);
+    box-shadow: 0 0 0 2px var(--board-frame), 0 8px 32px rgba(0,0,0,0.7),
+                inset 0 0 20px rgba(0,0,0,0.3);
+    display: grid;
+    grid-template-columns: 1fr 28px 1fr;
+    grid-template-rows: 1fr 1fr;
+    position: relative;
+    overflow: hidden;
+  }
+  #board::before {
+    content:'';
+    position:absolute; inset:0;
+    background: repeating-linear-gradient(
+      92deg,
+      transparent 0px, transparent 18px,
+      rgba(0,0,0,0.03) 18px, rgba(0,0,0,0.03) 19px
+    );
+    pointer-events: none;
+    z-index:0;
+  }
+
+  .half-board {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    position: relative;
+    z-index: 1;
+    height: 100%;
+    align-items: stretch;
+  }
+  .top-half { grid-row: 1; align-items: stretch; }
+  .bottom-half { grid-row: 2; align-items: stretch; }
+  .left-half { grid-column: 1; }
+  .right-half { grid-column: 3; }
+
+  .bar-col {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    background: linear-gradient(180deg,#2a1000 0%, #1a0800 100%);
+    border-left: 2px solid var(--board-frame);
+    border-right: 2px solid var(--board-frame);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 0;
+    z-index: 2;
+    position: relative;
+  }
+  .bar-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    width: 100%;
+  }
+  .bar-label { font-size: 8px; color: var(--accent); text-align: center; letter-spacing: 0.3px; }
+
+  .point {
+    position: relative;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow: visible;
+    z-index: 1;
+    min-height: 0;
+    height: 100%;
+  }
+  .point-triangle {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 90%;
+    pointer-events: none;
+  }
+  .point.top .point-triangle { top: 0; }
+  .point.bottom .point-triangle { bottom: 0; }
+
+  .point.valid-move::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--valid);
+    border-radius: 4px;
+    pointer-events: none;
+    z-index: 3;
+  }
+  .point.selected-source::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--selected);
+    border-radius: 4px;
+    pointer-events: none;
+    z-index: 3;
+  }
+  .point-number {
+    position: absolute;
+    font-size: 9px;
+    color: var(--accent);
+    font-weight: 600;
+    z-index: 4;
+    pointer-events: none;
+    opacity: 0.8;
+  }
+  .point.top .point-number { bottom: 2px; }
+  .point.bottom .point-number { top: 2px; }
+
+  .checker {
+    border-radius: 50%;
+    border: 2px solid;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+    position: relative;
+    z-index: 5;
+    transition: transform 0.12s, box-shadow 0.12s;
+    user-select: none;
+    flex-shrink: 0;
+  }
+  .checker.p1 {
+    background: radial-gradient(circle at 35% 35%, #fff9f0, var(--p1-color), #c0b090);
+    border-color: var(--p1-border);
+    color: #333;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4), inset 0 1px 2px rgba(255,255,255,0.6);
+  }
+  .checker.p2 {
+    background: radial-gradient(circle at 35% 35%, #5a3520, var(--p2-color), #050200);
+    border-color: var(--p2-border);
+    color: #c8a84b;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.5), inset 0 1px 2px rgba(255,255,255,0.1);
+  }
+  .checker.selected-checker {
+    box-shadow: 0 0 0 3px #ffe050, 0 4px 12px rgba(255,200,0,0.5) !important;
+    transform: scale(1.1);
+    z-index: 10;
+  }
+
+  #bear-off-area {
+    width: 100%;
+    max-width: 700px;
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 10px;
+    background: #120700;
+    border-top: 1px solid #3a1a00;
+    gap: 8px;
+  }
+  .bear-off-section {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+  }
+  .bear-off-label { font-size: 11px; color: var(--accent); }
+  .bear-off-count {
+    font-size: 18px;
+    font-weight: 900;
+    color: var(--text);
+  }
+  .bear-off-visual {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    max-width: 120px;
+  }
+  .bo-chip {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    border: 1px solid;
+    display: inline-block;
+  }
+  .bo-chip.p1 { background: var(--p1-color); border-color: var(--p1-border); }
+  .bo-chip.p2 { background: var(--p2-color); border-color: var(--p2-border); }
+
+  #overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.75);
+    z-index: 100;
+    align-items: center; justify-content: center;
+  }
+  #overlay.show { display: flex; }
+  #overlay-box {
+    background: linear-gradient(160deg, #3b1f0a, #1a0800);
+    border: 3px solid var(--board-frame2);
+    border-radius: 18px;
+    padding: 32px 40px;
+    text-align: center;
+    max-width: 320px;
+    box-shadow: 0 12px 48px rgba(0,0,0,0.8);
+  }
+  #overlay-title { font-size: 28px; font-weight: 900; color: var(--accent2); margin-bottom: 8px; }
+  #overlay-sub { font-size: 15px; color: var(--text); margin-bottom: 24px; line-height: 1.5; }
+  #overlay-btn {
+    background: linear-gradient(135deg, #c8a84b, #8b6914);
+    color: #1a0800;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 32px;
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  #status-bar {
+    width: 100%;
+    max-width: 700px;
+    padding: 5px 12px;
+    background: #120700;
+    border-top: 1px solid #3a1a00;
+    font-size: 12px;
+    color: var(--accent);
+    text-align: center;
+    min-height: 26px;
+  }
+
+  /* multiplayer badge */
+  #mp-badge {
+    display: none;
+    font-size: 11px;
+    padding: 3px 10px;
+    background: rgba(80,220,80,0.15);
+    border: 1px solid rgba(80,220,80,0.4);
+    border-radius: 10px;
+    color: #70ff90;
+  }
+
+  /* game screen hidden by default */
+  #game-screen { display: none; width: 100%; flex-direction: column; align-items: center; }
+
+  @media (max-width: 420px) {
+    .player-name { font-size: 11px; }
+    .player-score { font-size: 18px; }
+    #roll-btn { font-size: 13px; padding: 7px 14px; }
+    .die { width: 32px; height: 32px; font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════ LOBBY ══════════════════════════ -->
+<div id="lobby">
+  <h1>🎲 Нарды</h1>
+  <p class="subtitle">Длинные нарды · 2 игрока<br>Играйте с другом в реальном времени</p>
+
+  <!-- Одиночная игра -->
+  <div class="lobby-card">
+    <h3>🖥 Игра на одном устройстве</h3>
+    <p style="font-size:13px;color:var(--accent);line-height:1.5">Два игрока по очереди на одном экране</p>
+    <button class="btn-gold" onclick="startLocalGame()">Играть локально</button>
+  </div>
+
+  <!-- Создать комнату онлайн -->
+  <div class="lobby-card">
+    <h3>🌐 Создать онлайн-партию</h3>
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <span style="font-size:13px;color:var(--accent)">Стоимость партии:</span>
+      <span class="stars-badge">⭐ 5 Stars</span>
+    </div>
+    <button class="btn-gold" id="create-btn" onclick="createOnlineGame()">Создать комнату</button>
+    <div class="lobby-msg" id="create-msg"></div>
+  </div>
+
+  <!-- Присоединиться -->
+  <div class="lobby-card">
+    <h3>🔗 Присоединиться к партии</h3>
+    <input class="lobby-input" id="room-input" maxlength="6" placeholder="Код комнаты (6 букв)" oninput="this.value=this.value.toUpperCase()">
+    <button class="btn-gold" id="join-btn" onclick="joinOnlineGame()">Войти в комнату</button>
+    <div class="lobby-msg" id="join-msg"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════ WAITING ══════════════════════════ -->
+<div id="waiting-screen">
+  <h2 style="color:var(--accent2)">Ожидаем второго игрока</h2>
+  <p style="color:var(--accent);font-size:13px">Отправьте другу этот код:</p>
+  <div class="room-code-big" id="room-code-display">------</div>
+  <p style="color:var(--accent);font-size:12px">или ссылку:</p>
+  <div style="background:#150900;border-radius:8px;padding:8px 12px;max-width:280px;word-break:break-all;font-size:12px;color:var(--text)" id="share-link"></div>
+  <button class="btn-outline" style="max-width:200px" onclick="copyLink()">📋 Скопировать ссылку</button>
+  <div class="spinner"></div>
+  <p style="color:var(--accent);font-size:12px">Ожидание подключения...</p>
+</div>
+
+<!-- ══════════════════════════ GAME ══════════════════════════ -->
+<div id="game-screen">
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <div class="player-info" id="p1-info">
+    <div class="player-name"><span class="player-chip-preview chip-p1"></span><span id="p1-label">Игрок 1</span></div>
+    <div class="player-score" id="p1-score">0</div>
+  </div>
+  <div id="turn-indicator">
+    <span class="arrow" id="turn-arrow">▼</span>
+    <span id="turn-text">Ход</span>
+    <div id="mp-badge">Онлайн</div>
+  </div>
+  <div class="player-info" id="p2-info">
+    <div class="player-name"><span class="player-chip-preview chip-p2"></span><span id="p2-label">Игрок 2</span></div>
+    <div class="player-score" id="p2-score">0</div>
+  </div>
+</div>
+
+<!-- DICE AREA -->
+<div id="dice-area">
+  <button id="roll-btn" onclick="rollDice()">🎲 Бросить кости</button>
+  <div class="dice-wrap" id="dice-wrap"></div>
+  <div id="dice-msg"></div>
+</div>
+
+<!-- BOARD -->
+<div id="board-wrap">
+  <div id="board">
+    <div class="bar-col" id="bar-col">
+      <div class="bar-section" id="bar-p2-section">
+        <div class="bar-label">БАР</div>
+      </div>
+      <div class="bar-section" id="bar-p1-section">
+        <div class="bar-label">БАР</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BEAR-OFF AREA -->
+<div id="bear-off-area">
+  <div class="bear-off-section">
+    <span class="bear-off-label">Снято И1:</span>
+    <span class="bear-off-count" id="bo-p1">0</span>
+    <div class="bear-off-visual" id="bo-visual-p1"></div>
+  </div>
+  <div class="bear-off-section" style="justify-content:flex-end">
+    <div class="bear-off-visual" id="bo-visual-p2"></div>
+    <span class="bear-off-count" id="bo-p2">0</span>
+    <span class="bear-off-label">Снято И2:</span>
+  </div>
+</div>
+
+<!-- STATUS BAR -->
+<div id="status-bar">Добро пожаловать в Нарды!</div>
+
+</div><!-- /game-screen -->
+
+<!-- WIN OVERLAY -->
+<div id="overlay">
+  <div id="overlay-box">
+    <div id="overlay-title">🏆 Победа!</div>
+    <div id="overlay-sub"></div>
+    <button id="overlay-btn" onclick="newGame()">Новая игра</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════════
+// TELEGRAM WEBAPP
+// ═══════════════════════════════════════════════════════════════════════════════
+const tg = window.Telegram?.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+const tgUser = tg?.initDataUnsafe?.user;
+const myUserId = tgUser ? String(tg.initDataUnsafe.user.id) : 'local_' + Math.random().toString(36).slice(2,8);
+const myName = tgUser ? (tgUser.first_name + (tgUser.last_name ? ' ' + tgUser.last_name : '')) : 'Гость';
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SERVER URL — замените на ваш Railway/Render URL после деплоя
+// ═══════════════════════════════════════════════════════════════════════════════
+const SERVER_HTTP = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+  ? 'http://localhost:8000'
+  : window.location.origin;
+const SERVER_WS = SERVER_HTTP.replace('https://', 'wss://').replace('http://', 'ws://');
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// MULTIPLAYER STATE
+// ═══════════════════════════════════════════════════════════════════════════════
+let mpMode = false;       // true = online multiplayer
+let myPlayerIdx = 0;      // 0 or 1 — which player I am
+let roomId = null;
+let ws = null;
+
+// Check URL params (room code from share link)
+const urlParams = new URLSearchParams(window.location.search);
+const roomFromUrl = urlParams.get('room');
+if (roomFromUrl) {
+  document.getElementById('room-input').value = roomFromUrl.toUpperCase();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LOBBY ACTIONS
+// ═══════════════════════════════════════════════════════════════════════════════
+function startLocalGame() {
+  mpMode = false;
+  showGameScreen();
+  newGame();
+}
+
+async function createOnlineGame() {
+  // Attempt to charge Stars via Telegram (requires bot setup)
+  // For now: proceed without payment (payment handled by bot before opening Mini App)
+  const btn = document.getElementById('create-btn');
+  const msg = document.getElementById('create-msg');
+  btn.disabled = true;
+  msg.className = 'lobby-msg';
+  msg.textContent = 'Создаём комнату...';
+
+  try {
+    const resp = await fetch(SERVER_HTTP + '/create_room', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ player_id: myUserId, player_name: myName })
+    });
+    if (!resp.ok) throw new Error(await resp.text());
+    const data = await resp.json();
+    roomId = data.room_id;
+    myPlayerIdx = 0;
+    mpMode = true;
+
+    showWaitingScreen(roomId);
+    connectWebSocket(roomId, 0);
+  } catch(e) {
+    msg.className = 'lobby-msg error';
+    msg.textContent = 'Ошибка: ' + e.message;
+    btn.disabled = false;
+  }
+}
+
+async function joinOnlineGame() {
+  const code = document.getElementById('room-input').value.trim().toUpperCase();
+  const btn = document.getElementById('join-btn');
+  const msg = document.getElementById('join-msg');
+
+  if (code.length < 4) {
+    msg.className = 'lobby-msg error';
+    msg.textContent = 'Введите код комнаты';
+    return;
+  }
+
+  btn.disabled = true;
+  msg.className = 'lobby-msg';
+  msg.textContent = 'Подключаемся...';
+
+  try {
+    const resp = await fetch(SERVER_HTTP + '/join_room', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ room_id: code, player_id: myUserId, player_name: myName })
+    });
+    if (!resp.ok) {
+      const err = await resp.json();
+      throw new Error(err.detail || 'Ошибка');
+    }
+    const data = await resp.json();
+    roomId = data.room_id;
+    myPlayerIdx = 1;
+    mpMode = true;
+
+    showGameScreen();
+    connectWebSocket(roomId, 1);
+    newGame();
+    setStatus('Подключено! Ожидаем начала...');
+  } catch(e) {
+    msg.className = 'lobby-msg error';
+    msg.textContent = 'Ошибка: ' + e.message;
+    btn.disabled = false;
+  }
+}
+
+function showWaitingScreen(code) {
+  document.getElementById('lobby').style.display = 'none';
+  document.getElementById('waiting-screen').style.display = 'flex';
+  document.getElementById('game-screen').style.display = 'none';
+  document.getElementById('room-code-display').textContent = code;
+  const link = SERVER_HTTP + '/?room=' + code;
+  document.getElementById('share-link').textContent = link;
+}
+
+function showGameScreen() {
+  document.getElementById('lobby').style.display = 'none';
+  document.getElementById('waiting-screen').style.display = 'none';
+  document.getElementById('game-screen').style.display = 'flex';
+  if (mpMode) document.getElementById('mp-badge').style.display = 'block';
+}
+
+function copyLink() {
+  const link = SERVER_HTTP + '/?room=' + roomId;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(link);
+    const btn = document.querySelector('#waiting-screen .btn-outline');
+    btn.textContent = '✅ Скопировано!';
+    setTimeout(() => btn.textContent = '📋 Скопировать ссылку', 2000);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// WEBSOCKET
+// ═══════════════════════════════════════════════════════════════════════════════
+function connectWebSocket(room, playerIdx) {
+  const url = `${SERVER_WS}/ws/${room}/${playerIdx}`;
+  ws = new WebSocket(url);
+
+  ws.onopen = () => console.log('WS connected', room);
+
+  ws.onmessage = (evt) => {
+    const msg = JSON.parse(evt.data);
+    handleServerMessage(msg);
+  };
+
+  ws.onclose = () => {
+    setStatus('Соединение потеряно. Обновите страницу.');
+    ws = null;
+  };
+
+  ws.onerror = (e) => {
+    console.error('WS error', e);
+  };
+}
+
+function handleServerMessage(msg) {
+  switch(msg.type) {
+    case 'player_joined':
+      if (msg.players['1']) {
+        document.getElementById('p2-label').textContent = msg.players['1'];
+      }
+      if (msg.players['0']) {
+        document.getElementById('p1-label').textContent = msg.players['0'];
+      }
+      break;
+
+    case 'game_start':
+      // Both players connected — show game
+      if (myPlayerIdx === 0) {
+        // Host: show game screen and start
+        showGameScreen();
+        newGame();
+      }
+      // Update player labels
+      document.getElementById('p1-label').textContent = msg.players['0'] || 'Игрок 1';
+      document.getElementById('p2-label').textContent = msg.players['1'] || 'Игрок 2';
+      setStatus('Игра началась! Игрок 1 бросает кости.');
+      break;
+
+    case 'game_state':
+      // Receive opponent's state update
+      if (!mpMode) return;
+      const remoteState = msg.state;
+      if (remoteState) {
+        // Restore arrays from plain objects
+        remoteState.points = Array.from(remoteState.points);
+        remoteState.bar = Array.from(remoteState.bar);
+        remoteState.borneOff = Array.from(remoteState.borneOff);
+        remoteState.dice = Array.from(remoteState.dice);
+        const scores = state.scores; // preserve local scores
+        state = remoteState;
+        state.scores = scores;
+        renderAll();
+        if (state.currentPlayer === myPlayerIdx) {
+          setStatus('Ваш ход! Бросьте кости.');
+          document.getElementById('roll-btn').disabled = state.diceRolled || state.gameOver;
+        } else {
+          setStatus(`Ход противника...`);
+          document.getElementById('roll-btn').disabled = true;
+        }
+      }
+      break;
+
+    case 'player_disconnected':
+      setStatus(`${msg.player_name} отключился`);
+      break;
+  }
+}
+
+function sendStateToOpponent() {
+  if (!mpMode || !ws || ws.readyState !== WebSocket.OPEN) return;
+  // Send serializable copy
+  const s = {
+    points: Array.from(state.points),
+    bar: Array.from(state.bar),
+    borneOff: Array.from(state.borneOff),
+    currentPlayer: state.currentPlayer,
+    dice: Array.from(state.dice),
+    diceRolled: state.diceRolled,
+    selectedPoint: null,
+    scores: [...state.scores],
+    gameOver: state.gameOver,
+    mustPassTurn: state.mustPassTurn,
+  };
+  ws.send(JSON.stringify({ type: 'game_state', state: s }));
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// GAME CONSTANTS & STATE
+// ═══════════════════════════════════════════════════════════════════════════════
+/*
+  LONG BACKGAMMON (Длинные нарды):
+  - P1: moves from point 24→1 (index 23→0), direction -1
+  - P2: moves from point 1→24 (index 0→23), direction +1
+  - Starting: P1→15 on point 24 (idx 23); P2→15 on point 1 (idx 0)
+  - No hitting — cannot land on opponent checker
+  - Bear off: P1 home = points 1-6 (idx 0-5); P2 home = points 19-24 (idx 18-23)
+*/
+const TOTAL_CHECKERS = 15;
+let state = {};
+
+function initState() {
+  return {
+    points: new Array(24).fill(0),
+    bar: [0, 0],
+    borneOff: [0, 0],
+    currentPlayer: 0,
+    dice: [],
+    diceRolled: false,
+    selectedPoint: null,
+    scores: [0, 0],
+    gameOver: false,
+    mustPassTurn: false,
+  };
+}
+
+function setupBoard(s) {
+  s.points = new Array(24).fill(0);
+  s.bar = [0, 0];
+  s.borneOff = [0, 0];
+  s.points[23] = 15;   // P1: all on point 24
+  s.points[0]  = -15;  // P2: all on point 1
+}
+
+function newGame() {
+  const scores = state.scores ? [...state.scores] : [0, 0];
+  state = initState();
+  state.scores = scores;
+  setupBoard(state);
+  hideOverlay();
+  state.currentPlayer = 0;
+  renderAll();
+  setStatus('Игрок 1: бросьте кости');
+  updateTurnUI();
+  // In multiplayer, only current player can roll
+  if (mpMode) updateMpControls();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// MULTIPLAYER CONTROL GATING
+// ═══════════════════════════════════════════════════════════════════════════════
+function isMyTurn() {
+  if (!mpMode) return true;
+  return state.currentPlayer === myPlayerIdx;
+}
+
+function updateMpControls() {
+  if (!mpMode) return;
+  const myTurn = isMyTurn();
+  document.getElementById('roll-btn').disabled = !myTurn || state.diceRolled || state.gameOver;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// DICE
+// ═══════════════════════════════════════════════════════════════════════════════
+const DICE_FACES = ['', '⚀','⚁','⚂','⚃','⚄','⚅'];
+
+function rollDice() {
+  if (state.diceRolled || state.gameOver) return;
+  if (!isMyTurn()) return;
+
+  const d1 = Math.floor(Math.random() * 6) + 1;
+  const d2 = Math.floor(Math.random() * 6) + 1;
+  state.dice = (d1 === d2) ? [d1, d1, d1, d1] : [d1, d2];
+  state.diceRolled = true;
+  renderDice(true);
+  document.getElementById('roll-btn').disabled = true;
+
+  setTimeout(() => {
+    if (!hasAnyMove(state)) {
+      setStatus(`Нет доступных ходов. Ход переходит к ${playerName(1 - state.currentPlayer)}`);
+      state.mustPassTurn = true;
+      sendStateToOpponent();
+      setTimeout(() => endTurn(), 1200);
+    } else {
+      setStatus(`${playerName(state.currentPlayer)}: выберите шашку`);
+    }
+    renderAll();
+  }, 500);
+}
+
+function renderDice(animate = false) {
+  const wrap = document.getElementById('dice-wrap');
+  wrap.innerHTML = '';
+  state.dice.forEach((v, i) => {
+    const d = document.createElement('div');
+    d.className = 'die' + (animate ? ' rolling' : '');
+    d.textContent = DICE_FACES[v];
+    if (animate) setTimeout(() => d.classList.remove('rolling'), 500);
+    wrap.appendChild(d);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// MOVE LOGIC
+// ═══════════════════════════════════════════════════════════════════════════════
+const DIR = [-1, 1];
+
+function playerAt(pt) {
+  if (pt < 0 || pt > 23) return -1;
+  if (state.points[pt] > 0) return 0;
+  if (state.points[pt] < 0) return 1;
+  return -1;
+}
+
+function isBlocked(pt, player) {
+  if (pt < 0 || pt > 23) return false;
+  const owner = playerAt(pt);
+  return owner !== -1 && owner !== player;
+}
+
+function allCheckersInHome(player) {
+  if (state.bar[player] > 0) return false;
+  if (player === 0) {
+    for (let i = 6; i <= 23; i++) if (state.points[i] > 0) return false;
+  } else {
+    for (let i = 0; i <= 17; i++) if (state.points[i] < 0) return false;
+  }
+  return true;
+}
+
+function getValidMoves(player, dice, customState) {
+  const s = customState || state;
+  const dir = DIR[player];
+  const moves = [];
+  const seenDiceVals = new Set();
+  const diceToCheck = [];
+
+  for (let di = 0; di < dice.length; di++) {
+    if (!seenDiceVals.has(dice[di])) {
+      seenDiceVals.add(dice[di]);
+      diceToCheck.push({ val: dice[di], idx: di });
+    } else {
+      diceToCheck.push({ val: dice[di], idx: di, dup: true });
+    }
+  }
+
+  for (const { val, idx } of diceToCheck) {
+    if (s.bar[player] > 0) {
+      let entryPt;
+      if (player === 0) entryPt = 24 - val;
+      else entryPt = val - 1;
+      if (entryPt >= 0 && entryPt <= 23 && !isBlocked(entryPt, player)) {
+        if (!moves.find(m => m.from === 'bar' && m.to === entryPt && m.diceVal === val))
+          moves.push({ from: 'bar', to: entryPt, diceIdx: idx, diceVal: val });
+      }
+      continue;
+    }
+
+    const canBearOff = allCheckersInHome(player);
+
+    for (let pt = 0; pt <= 23; pt++) {
+      const owner = player === 0 ? s.points[pt] > 0 : s.points[pt] < 0;
+      if (!owner) continue;
+
+      const dest = pt + dir * val;
+
+      if (dest >= 0 && dest <= 23) {
+        if (!isBlocked(dest, player)) {
+          if (!moves.find(m => m.from === pt && m.to === dest && m.diceVal === val))
+            moves.push({ from: pt, to: dest, diceIdx: idx, diceVal: val });
+        }
+      } else if (canBearOff) {
+        if (player === 0 && dest < 0) {
+          const exact = dest === -1;
+          if (exact) {
+            if (!moves.find(m => m.from === pt && m.to === 'bearoff' && m.diceVal === val))
+              moves.push({ from: pt, to: 'bearoff', diceIdx: idx, diceVal: val });
+          } else {
+            let higherExists = false;
+            for (let hp = pt + 1; hp <= 5; hp++) if (s.points[hp] > 0) { higherExists = true; break; }
+            if (!higherExists)
+              if (!moves.find(m => m.from === pt && m.to === 'bearoff' && m.diceVal === val))
+                moves.push({ from: pt, to: 'bearoff', diceIdx: idx, diceVal: val });
+          }
+        } else if (player === 1 && dest > 23) {
+          const exact = dest === 24;
+          if (exact) {
+            if (!moves.find(m => m.from === pt && m.to === 'bearoff' && m.diceVal === val))
+              moves.push({ from: pt, to: 'bearoff', diceIdx: idx, diceVal: val });
+          } else {
+            let higherExists = false;
+            for (let hp = pt - 1; hp >= 18; hp--) if (s.points[hp] < 0) { higherExists = true; break; }
+            if (!higherExists)
+              if (!moves.find(m => m.from === pt && m.to === 'bearoff' && m.diceVal === val))
+                moves.push({ from: pt, to: 'bearoff', diceIdx: idx, diceVal: val });
+          }
+        }
+      }
+    }
+  }
+  return moves;
+}
+
+function hasAnyMove(s) {
+  return getValidMoves(s.currentPlayer, s.dice).length > 0;
+}
+
+function movesFromPoint(from) {
+  return getValidMoves(state.currentPlayer, state.dice).filter(m => m.from === from);
+}
+
+function applyMove(move) {
+  const player = state.currentPlayer;
+  const sign = player === 0 ? 1 : -1;
+
+  if (move.from === 'bar') state.bar[player]--;
+  else state.points[move.from] -= sign;
+
+  if (move.to === 'bearoff') state.borneOff[player]++;
+  else state.points[move.to] += sign;
+
+  const di = state.dice.indexOf(move.diceVal);
+  if (di !== -1) state.dice.splice(di, 1);
+
+  if (state.borneOff[player] === TOTAL_CHECKERS) {
+    state.gameOver = true;
+    state.scores[player]++;
+    sendStateToOpponent();
+    showWin(player);
+    return;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// TURN MANAGEMENT
+// ═══════════════════════════════════════════════════════════════════════════════
+function endTurn() {
+  state.currentPlayer = 1 - state.currentPlayer;
+  state.dice = [];
+  state.diceRolled = false;
+  state.selectedPoint = null;
+  state.mustPassTurn = false;
+  document.getElementById('roll-btn').disabled = false;
+  document.getElementById('dice-wrap').innerHTML = '';
+  setStatus(`${playerName(state.currentPlayer)}: бросьте кости`);
+  updateTurnUI();
+  renderAll();
+  sendStateToOpponent();
+  if (mpMode) updateMpControls();
+}
+
+function playerName(p) {
+  if (p === 0) return document.getElementById('p1-label').textContent || 'Игрок 1';
+  return document.getElementById('p2-label').textContent || 'Игрок 2';
+}
+
+function updateTurnUI() {
+  const p = state.currentPlayer;
+  document.getElementById('p1-info').classList.toggle('active-player', p === 0);
+  document.getElementById('p2-info').classList.toggle('active-player', p === 1);
+  document.getElementById('turn-arrow').textContent = p === 0 ? '▲' : '▼';
+  document.getElementById('turn-text').textContent = playerName(p);
+}
+
+function setStatus(msg) {
+  document.getElementById('status-bar').textContent = msg;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// CLICK HANDLING
+// ═══════════════════════════════════════════════════════════════════════════════
+function handlePointClick(ptIdx) {
+  if (state.gameOver || !state.diceRolled || state.mustPassTurn) return;
+  if (!isMyTurn()) return;
+
+  const player = state.currentPlayer;
+  const validMoves = getValidMoves(player, state.dice);
+
+  if (state.selectedPoint !== null) {
+    const possibleMoves = validMoves.filter(m =>
+      m.from === state.selectedPoint && m.to === ptIdx
+    );
+
+    if (possibleMoves.length > 0) {
+      applyMove(possibleMoves[0]);
+      state.selectedPoint = null;
+      if (state.gameOver) { renderAll(); return; }
+
+      if (state.dice.length === 0) {
+        setStatus('Все кости использованы');
+        renderAll();
+        setTimeout(() => endTurn(), 700);
+        return;
+      }
+      if (!hasAnyMove(state)) {
+        setStatus('Больше ходов нет. Переход хода');
+        renderAll();
+        setTimeout(() => endTurn(), 1000);
+        return;
+      }
+      setStatus(`${playerName(player)}: выберите шашку`);
+      renderAll();
+      sendStateToOpponent();
+      return;
+    }
+
+    const owner = player === 0 ? state.points[ptIdx] > 0 : state.points[ptIdx] < 0;
+    if (owner && validMoves.some(m => m.from === ptIdx)) {
+      state.selectedPoint = ptIdx;
+      renderAll();
+      return;
+    }
+
+    state.selectedPoint = null;
+    renderAll();
+    return;
+  }
+
+  if (state.bar[player] > 0) {
+    if (ptIdx !== 'bar') { setStatus('Сначала выведите шашку с бара!'); return; }
+  }
+
+  const owner = player === 0 ? state.points[ptIdx] > 0 : state.points[ptIdx] < 0;
+  if (owner && validMoves.some(m => m.from === ptIdx)) {
+    state.selectedPoint = ptIdx;
+    setStatus(`${playerName(player)}: выберите точку назначения`);
+    renderAll();
+  }
+}
+
+function handleBarClick(player) {
+  if (state.gameOver || !state.diceRolled) return;
+  if (state.currentPlayer !== player) return;
+  if (!isMyTurn()) return;
+  if (state.bar[player] === 0) return;
+
+  const validMoves = getValidMoves(player, state.dice);
+  if (!validMoves.some(m => m.from === 'bar')) {
+    setStatus('Нет доступного входа с бара');
+    return;
+  }
+  state.selectedPoint = 'bar';
+  setStatus(`${playerName(player)}: выберите точку входа`);
+  renderAll();
+}
+
+function handleBarEntryClick(ptIdx) {
+  if (state.selectedPoint !== 'bar') return;
+  if (!isMyTurn()) return;
+  const player = state.currentPlayer;
+  const validMoves = getValidMoves(player, state.dice);
+  const move = validMoves.find(m => m.from === 'bar' && m.to === ptIdx);
+  if (move) {
+    applyMove(move);
+    state.selectedPoint = null;
+    if (state.gameOver) { renderAll(); return; }
+    if (state.dice.length === 0) { renderAll(); setTimeout(() => endTurn(), 700); return; }
+    if (!hasAnyMove(state)) { renderAll(); setTimeout(() => endTurn(), 1000); return; }
+    setStatus(`${playerName(player)}: выберите шашку`);
+    renderAll();
+    sendStateToOpponent();
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════════════════════════════════════
+const BOARD_LAYOUT = {
+  topLeft:    [12, 13, 14, 15, 16, 17],
+  topRight:   [18, 19, 20, 21, 22, 23],
+  bottomRight:[5, 4, 3, 2, 1, 0],
+  bottomLeft: [11, 10, 9, 8, 7, 6],
+};
+
+let boardBuilt = false;
+
+function buildBoard() {
+  if (boardBuilt) return;
+  boardBuilt = true;
+
+  const board = document.getElementById('board');
+  board.querySelectorAll('.half-board').forEach(e => e.remove());
+
+  const sections = [
+    { id: 'top-left',    class: 'half-board top-half left-half',    points: BOARD_LAYOUT.topLeft,    pos: 'top' },
+    { id: 'top-right',   class: 'half-board top-half right-half',   points: BOARD_LAYOUT.topRight,   pos: 'top' },
+    { id: 'bottom-left', class: 'half-board bottom-half left-half', points: BOARD_LAYOUT.bottomLeft, pos: 'bottom' },
+    { id: 'bottom-right',class: 'half-board bottom-half right-half',points: BOARD_LAYOUT.bottomRight,pos: 'bottom' },
+  ];
+
+  for (const sec of sections) {
+    const div = document.createElement('div');
+    div.className = sec.class;
+    div.id = sec.id;
+
+    for (let i = 0; i < sec.points.length; i++) {
+      const ptIdx = sec.points[i];
+      const ptNum = ptIdx + 1;
+      const ptDiv = document.createElement('div');
+      ptDiv.className = `point ${sec.pos}`;
+      ptDiv.dataset.pt = ptIdx;
+      ptDiv.id = `pt-${ptIdx}`;
+
+      const tri = document.createElement('canvas');
+      tri.className = 'point-triangle';
+      const isLight = (i % 2 === 0);
+      ptDiv.dataset.light = isLight ? '1' : '0';
+      ptDiv.appendChild(tri);
+
+      const numSpan = document.createElement('span');
+      numSpan.className = 'point-number';
+      numSpan.textContent = ptNum;
+      ptDiv.appendChild(numSpan);
+
+      ptDiv.addEventListener('click', () => {
+        if (state.selectedPoint === 'bar') handleBarEntryClick(ptIdx);
+        else handlePointClick(ptIdx);
+      });
+
+      div.appendChild(ptDiv);
+    }
+    board.appendChild(div);
+  }
+}
+
+function renderAll() {
+  buildBoard();
+  renderPoints();
+  renderBar();
+  renderBearOff();
+  renderDiceUI();
+  updateScoreUI();
+  updateTurnUI();
+}
+
+function renderPoints() {
+  const player = state.currentPlayer;
+  const validMoves = state.diceRolled ? getValidMoves(player, state.dice) : [];
+
+  const validDests = new Set();
+  const validSources = new Set();
+  const barEntryDests = new Set();
+
+  if (state.selectedPoint !== null && state.selectedPoint !== 'bar') {
+    movesFromPoint(state.selectedPoint).forEach(m => {
+      if (m.to !== 'bearoff') validDests.add(m.to);
+    });
+  } else if (state.selectedPoint === null) {
+    validMoves.forEach(m => { if (m.from !== 'bar') validSources.add(m.from); });
+  }
+  if (state.selectedPoint === 'bar') {
+    validMoves.filter(m => m.from === 'bar').forEach(m => {
+      if (m.to !== 'bearoff') barEntryDests.add(m.to);
+    });
+  }
+
+  const board = document.getElementById('board');
+
+  for (let ptIdx = 0; ptIdx <= 23; ptIdx++) {
+    const ptDiv = document.getElementById(`pt-${ptIdx}`);
+    if (!ptDiv) continue;
+
+    const isTop = ptDiv.classList.contains('top');
+    const isLight = ptDiv.dataset.light === '1';
+
+    ptDiv.classList.remove('valid-move', 'selected-source');
+    ptDiv.querySelectorAll('.checker').forEach(c => c.remove());
+
+    if (state.selectedPoint !== null) {
+      if (ptIdx === state.selectedPoint) ptDiv.classList.add('selected-source');
+      if (validDests.has(ptIdx) || barEntryDests.has(ptIdx)) ptDiv.classList.add('valid-move');
+    } else {
+      if (validSources.has(ptIdx)) ptDiv.classList.add('valid-move');
+    }
+
+    drawTriangle(ptDiv, isLight, isTop);
+
+    const count = Math.abs(state.points[ptIdx]);
+    const owner = state.points[ptIdx] > 0 ? 0 : (state.points[ptIdx] < 0 ? 1 : -1);
+    if (count > 0) renderCheckersOnPoint(ptDiv, count, owner, ptIdx, isTop);
+  }
+}
+
+function drawTriangle(ptDiv, isLight, isTop) {
+  const canvas = ptDiv.querySelector('canvas.point-triangle');
+  if (!canvas) return;
+
+  const board = document.getElementById('board');
+  const boardH = board ? board.offsetHeight : 0;
+  const w = ptDiv.offsetWidth || 30;
+  const h = ptDiv.offsetHeight || (boardH > 0 ? Math.floor(boardH / 2) : 80);
+  if (w === 0 || h === 0) return;
+
+  canvas.width = w * 0.9;
+  canvas.height = h * 0.88;
+  canvas.style.width = '90%';
+  canvas.style.height = '88%';
+
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const color = isLight ? '#d4a96a' : '#7b3f00';
+  const shadowColor = isLight ? '#b08040' : '#4a2000';
+
+  ctx.beginPath();
+  if (isTop) {
+    ctx.moveTo(canvas.width / 2, canvas.height);
+    ctx.lineTo(0, 0);
+    ctx.lineTo(canvas.width, 0);
+  } else {
+    ctx.moveTo(canvas.width / 2, 0);
+    ctx.lineTo(0, canvas.height);
+    ctx.lineTo(canvas.width, canvas.height);
+  }
+  ctx.closePath();
+
+  const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+  grad.addColorStop(0, color);
+  grad.addColorStop(1, shadowColor);
+  ctx.fillStyle = grad;
+  ctx.fill();
+}
+
+function renderCheckersOnPoint(ptDiv, count, owner, ptIdx, isTop) {
+  const board = document.getElementById('board');
+  const boardH = board ? board.offsetHeight : 0;
+  const ptW = ptDiv.offsetWidth || 30;
+  const ptH = ptDiv.offsetHeight || (boardH > 0 ? Math.floor(boardH / 2) : 80);
+  if (!ptW || !ptH) return;
+
+  const maxSize = Math.min(ptW * 0.88, 32);
+  const minSize = Math.min(maxSize, 14);
+  const maxVisible = 5;
+
+  let size = count <= maxVisible
+    ? Math.max(minSize, Math.min(maxSize, ptH / (maxVisible + 0.5)))
+    : Math.max(minSize, Math.min(maxSize, ptH / (maxVisible + 1)));
+  size = Math.floor(size);
+
+  const displayCount = Math.min(count, maxVisible);
+
+  for (let i = 0; i < displayCount; i++) {
+    const checker = document.createElement('div');
+    checker.className = `checker p${owner + 1}`;
+    if (ptIdx === state.selectedPoint) checker.classList.add('selected-checker');
+    checker.style.width = size + 'px';
+    checker.style.height = size + 'px';
+    checker.style.fontSize = Math.floor(size * 0.35) + 'px';
+
+    if (i === 0 && count > maxVisible) checker.textContent = count;
+
+    checker.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (state.selectedPoint === 'bar') handleBarEntryClick(ptIdx);
+      else handlePointClick(ptIdx);
+    });
+
+    if (isTop) ptDiv.insertBefore(checker, ptDiv.querySelector('.point-number'));
+    else ptDiv.appendChild(checker);
+  }
+}
+
+function renderBar() {
+  const barP1 = document.getElementById('bar-p1-section');
+  const barP2 = document.getElementById('bar-p2-section');
+
+  barP1.querySelectorAll('.checker').forEach(c => c.remove());
+  barP2.querySelectorAll('.checker').forEach(c => c.remove());
+
+  const player = state.currentPlayer;
+  const validMoves = state.diceRolled ? getValidMoves(player, state.dice) : [];
+
+  for (let i = 0; i < Math.min(state.bar[0], 5); i++) {
+    const c = document.createElement('div');
+    c.className = 'checker p1' + (state.selectedPoint === 'bar' && player === 0 ? ' selected-checker' : '');
+    c.style.width = '22px'; c.style.height = '22px';
+    if (i === 0 && state.bar[0] > 5) c.textContent = state.bar[0];
+    barP1.appendChild(c);
+  }
+  if (state.bar[0] > 0) {
+    barP1.style.cursor = 'pointer';
+    barP1.onclick = () => handleBarClick(0);
+    if (player === 0 && state.bar[0] > 0 && state.diceRolled)
+      barP1.style.background = validMoves.some(m => m.from === 'bar') ? 'rgba(80,220,80,0.2)' : 'rgba(220,80,80,0.15)';
+    else barP1.style.background = '';
+  } else { barP1.style.background = ''; barP1.onclick = null; }
+
+  for (let i = 0; i < Math.min(state.bar[1], 5); i++) {
+    const c = document.createElement('div');
+    c.className = 'checker p2' + (state.selectedPoint === 'bar' && player === 1 ? ' selected-checker' : '');
+    c.style.width = '22px'; c.style.height = '22px';
+    if (i === 0 && state.bar[1] > 5) c.textContent = state.bar[1];
+    barP2.appendChild(c);
+  }
+  if (state.bar[1] > 0) {
+    barP2.style.cursor = 'pointer';
+    barP2.onclick = () => handleBarClick(1);
+    if (player === 1 && state.bar[1] > 0 && state.diceRolled)
+      barP2.style.background = validMoves.some(m => m.from === 'bar') ? 'rgba(80,220,80,0.2)' : 'rgba(220,80,80,0.15)';
+    else barP2.style.background = '';
+  } else { barP2.style.background = ''; barP2.onclick = null; }
+}
+
+function renderBearOff() {
+  document.getElementById('bo-p1').textContent = state.borneOff[0];
+  document.getElementById('bo-p2').textContent = state.borneOff[1];
+
+  const v1 = document.getElementById('bo-visual-p1');
+  const v2 = document.getElementById('bo-visual-p2');
+  v1.innerHTML = '';
+  v2.innerHTML = '';
+
+  for (let i = 0; i < state.borneOff[0]; i++) {
+    const c = document.createElement('span'); c.className = 'bo-chip p1'; v1.appendChild(c);
+  }
+  for (let i = 0; i < state.borneOff[1]; i++) {
+    const c = document.createElement('span'); c.className = 'bo-chip p2'; v2.appendChild(c);
+  }
+
+  const validMoves = state.diceRolled ? getValidMoves(state.currentPlayer, state.dice) : [];
+  const canBearOff = validMoves.some(m => m.from === state.selectedPoint && m.to === 'bearoff');
+  const boArea = document.getElementById('bear-off-area');
+
+  if (canBearOff) {
+    boArea.style.outline = '2px solid rgba(80,220,80,0.6)';
+    boArea.style.cursor = 'pointer';
+    boArea.onclick = () => {
+      const move = validMoves.find(m => m.from === state.selectedPoint && m.to === 'bearoff');
+      if (move) {
+        applyMove(move);
+        state.selectedPoint = null;
+        if (state.gameOver) { renderAll(); return; }
+        if (state.dice.length === 0) { renderAll(); setTimeout(() => endTurn(), 700); return; }
+        if (!hasAnyMove(state)) { renderAll(); setTimeout(() => endTurn(), 1000); return; }
+        setStatus(`${playerName(state.currentPlayer)}: выберите шашку`);
+        renderAll();
+        sendStateToOpponent();
+      }
+    };
+  } else {
+    boArea.style.outline = '';
+    boArea.style.cursor = '';
+    boArea.onclick = null;
+  }
+}
+
+function renderDiceUI() {
+  if (state.diceRolled) renderDice(false);
+  else document.getElementById('dice-wrap').innerHTML = '';
+  document.getElementById('roll-btn').disabled = (state.diceRolled || state.gameOver) || (mpMode && !isMyTurn());
+}
+
+function updateScoreUI() {
+  document.getElementById('p1-score').textContent = state.scores[0];
+  document.getElementById('p2-score').textContent = state.scores[1];
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// WIN
+// ═══════════════════════════════════════════════════════════════════════════════
+function showWin(player) {
+  document.getElementById('overlay-title').textContent = '🏆 Победа!';
+  document.getElementById('overlay-sub').innerHTML =
+    `<b>${playerName(player)}</b> выиграл!<br>Счёт: ${state.scores[0]} : ${state.scores[1]}`;
+  document.getElementById('overlay').classList.add('show');
+  setStatus(`${playerName(player)} выиграл! Счёт: ${state.scores[0]} : ${state.scores[1]}`);
+}
+
+function hideOverlay() {
+  document.getElementById('overlay').classList.remove('show');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// RESIZE
+// ═══════════════════════════════════════════════════════════════════════════════
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => renderAll(), 120);
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// INIT — show lobby
+// ═══════════════════════════════════════════════════════════════════════════════
+state = initState();
+state.scores = [0, 0];
+setupBoard(state);
+
+// Auto-join from URL param
+if (roomFromUrl) {
+  // Slight delay to show lobby, then auto-trigger join
+  setTimeout(() => joinOnlineGame(), 300);
+}
+</script>
+</body>
+</html>
